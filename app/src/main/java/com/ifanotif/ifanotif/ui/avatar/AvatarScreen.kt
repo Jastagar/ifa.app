@@ -109,7 +109,8 @@ private fun avatarWebView(context: Context): WebView {
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
         .build()
     return WebView(context).apply {
-        setBackgroundColor(Color.TRANSPARENT)
+        // Opaque on purpose: a transparent WebView makes WebGL draw black on some phones. The page paints its own background.
+        setBackgroundColor(Color.rgb(0x15, 0x12, 0x1d))
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true // the page remembers your camera view
         settings.allowFileAccess = false
