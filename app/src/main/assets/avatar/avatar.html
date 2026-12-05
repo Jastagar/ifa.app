@@ -3,7 +3,8 @@
   Ifa's avatar: a VRM character that idles, talks and lip-syncs to Ifa's voice.
   The animation, blink and lip-sync logic is ported from Aikeya (MIT, github.com/aikeyaorg/aikeya,
   src/lib/components/vrm/VrmModel.svelte and src/lib/services/lipsync/analyzer.ts).
-  The app passes Ifa's state and the spectrum of the voice now playing through window.IfaBridge.
+  The phone app passes Ifa's state and the spectrum of the voice now playing through window.IfaBridge.
+  In the launcher, the page gets the same from Ifa's avatar stream (?port=&key= in the URL).
 -->
 <html>
 <head>
@@ -12,6 +13,9 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #3a2d55 0%, #15121d 75%); }
   canvas { display: block; }
+  #subtitle { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(560px, calc(100% - 32px));
+              padding: 10px 16px; border-radius: 16px; background: rgba(20, 16, 30, 0.8); color: #f3eefc;
+              font: 16px/1.4 system-ui, sans-serif; text-align: center; display: none; }
 </style>
 <script type="importmap">
 {
@@ -25,13 +29,45 @@
 </script>
 </head>
 <body>
+<div id="subtitle"></div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { VRMAnimationLoaderPlugin, createVRMAnimationClip } from '@pixiv/three-vrm-animation';
 
-const bridge = window.IfaBridge || { phase: () => 'IDLE', bands: () => '', log: (t) => console.log(t) };
+// In the launcher: follow Ifa's avatar stream. Off (sleepy) while Ifa isn't running.
+function streamBridge() {
+  const params = new URLSearchParams(location.search);
+  if (!params.get('key')) return null;
+  const off = { phase: 'STOPPED', bands: null, subtitle: '' };
+  let state = off;
+  const connect = () => {
+    const ws = new WebSocket(`ws://${location.hostname}:${params.get('port') || 8791}/avatar?key=${encodeURIComponent(params.get('key'))}`);
+    ws.onmessage = (e) => { state = JSON.parse(e.data); };
+    ws.onclose = () => { state = off; setTimeout(connect, 2000); };
+  };
+  connect();
+  return {
+    phase: () => state.phase,
+    bands: () => (state.bands ? state.bands.join(',') : ''),
+    subtitle: () => state.subtitle,
+    log: (t) => console.log('[avatar]', t),
+  };
+}
+
+const bridge = window.IfaBridge || streamBridge() || { phase: () => 'IDLE', bands: () => '', log: (t) => console.log(t) };
+const subtitleBox = document.getElementById('subtitle');
+let shownSubtitle = '';
+
+// The phone app draws its own subtitle; in the browser the page does.
+function updateSubtitle() {
+  const text = bridge.subtitle ? bridge.subtitle() : '';
+  if (text === shownSubtitle) return;
+  shownSubtitle = text;
+  subtitleBox.textContent = text;
+  subtitleBox.style.display = text ? 'block' : 'none';
+}
 const ASSETS = './aikeya/';
 const MODEL_URL = ASSETS + 'models/utsuwa.vrm';
 const IDLE_URLS = ['idle', 'idle_2', 'idle_3', 'idle_4', 'idle_5'].map((n) => `${ASSETS}animations/${n}.vrma`);
@@ -212,6 +248,7 @@ function updateMood(phase, dt) {
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
+  updateSubtitle();
   if (vrm && mixer) {
     const phase = bridge.phase();
     const speaking = phase === 'SPEAKING';
