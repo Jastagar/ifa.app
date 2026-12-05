@@ -100,6 +100,7 @@ private fun avatarWebView(context: Context): WebView {
     return WebView(context).apply {
         setBackgroundColor(Color.TRANSPARENT)
         settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true // the page remembers your camera view
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         addJavascriptInterface(AvatarBridge(), "IfaBridge")
