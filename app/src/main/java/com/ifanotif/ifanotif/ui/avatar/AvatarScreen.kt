@@ -3,9 +3,11 @@ package com.ifanotif.ifanotif.ui.avatar
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -30,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import androidx.webkit.WebViewCompat
 import com.ifanotif.ifanotif.ifa.IfaState
 import com.ifanotif.ifanotif.ifa.Phase
 import com.ifanotif.ifanotif.service.IfaVoiceService
@@ -53,6 +57,7 @@ fun AvatarScreen(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
+            LaunchedEffect(Unit) { report("the character files aren't in the app; it was built without them") }
             Text(
                 "The character wasn't downloaded when the app was built. Rebuild the app with internet on.",
                 modifier = Modifier.align(Alignment.Center).padding(32.dp),
@@ -88,7 +93,13 @@ private class AvatarBridge {
     fun bands(): String = IfaVoiceService.instance?.speechBands()?.joinToString(",") ?: ""
 
     @JavascriptInterface
-    fun log(text: String) = AppLogger.log("Avatar: $text")
+    fun log(text: String) = report(text)
+}
+
+/** Avatar problems go to the phone's log and to Ifa's console, where they can be read from the PC. */
+private fun report(text: String) {
+    AppLogger.log("Avatar: $text")
+    IfaVoiceService.instance?.sendLog("Avatar: $text")
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -104,13 +115,26 @@ private fun avatarWebView(context: Context): WebView {
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         addJavascriptInterface(AvatarBridge(), "IfaBridge")
+        // Script errors (a module that fails to load, WebGL missing) only show up in the page's console.
+        webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    report("${message.message()} (${message.sourceId().substringAfterLast('/')}:${message.lineNumber()})")
+                }
+                return true
+            }
+        }
         webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                assets.shouldInterceptRequest(request.url)
+                assets.shouldInterceptRequest(request.url).also {
+                    if (it == null) report("missing file ${request.url.path}")
+                }
 
             // The page never navigates anywhere; keep it that way.
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
         }
+        val webView = WebViewCompat.getCurrentWebViewPackage(context)
+        report("opening (WebView ${webView?.versionName ?: "unknown"})")
         loadUrl(PAGE)
     }
 }
