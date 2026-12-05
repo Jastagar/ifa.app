@@ -1,0 +1,115 @@
+package com.ifanotif.ifanotif.ui.avatar
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
+import com.ifanotif.ifanotif.ifa.IfaState
+import com.ifanotif.ifanotif.ifa.Phase
+import com.ifanotif.ifanotif.service.IfaVoiceService
+import com.ifanotif.ifanotif.utils.AppLogger
+
+private const val PAGE = "https://appassets.androidplatform.net/assets/avatar/avatar.html"
+
+/** Ifa as an anime character: the 3D page in assets/avatar, plus her latest reply as a subtitle. */
+@Composable
+fun AvatarScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val phase by IfaState.phase.collectAsState()
+    val chat by IfaState.chat.collectAsState()
+    val hasCharacter = remember { context.assets.list("avatar/aikeya/models")?.contains("utsuwa.vrm") == true }
+
+    Box(modifier.fillMaxSize()) {
+        if (hasCharacter) {
+            AndroidView(
+                factory = ::avatarWebView,
+                onRelease = { it.destroy() },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                "The character wasn't downloaded when the app was built. Rebuild the app with internet on.",
+                modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
+
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val reply = chat.lastOrNull()?.takeIf { !it.fromUser }?.text
+            if (phase == Phase.SPEAKING && !reply.isNullOrBlank()) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
+                ) {
+                    Text(reply, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp), textAlign = TextAlign.Center)
+                }
+            }
+            Text(phase.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** What the page asks the app each frame. Called on WebView's own thread. */
+private class AvatarBridge {
+    @JavascriptInterface
+    fun phase(): String = IfaState.phase.value.name
+
+    @JavascriptInterface
+    fun bands(): String = IfaVoiceService.instance?.speechBands()?.joinToString(",") ?: ""
+
+    @JavascriptInterface
+    fun log(text: String) = AppLogger.log("Avatar: $text")
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+private fun avatarWebView(context: Context): WebView {
+    // Serves the bundled page over https, so its JavaScript modules load (file:// URLs block them).
+    val assets = WebViewAssetLoader.Builder()
+        .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
+        .build()
+    return WebView(context).apply {
+        setBackgroundColor(Color.TRANSPARENT)
+        settings.javaScriptEnabled = true
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        addJavascriptInterface(AvatarBridge(), "IfaBridge")
+        webViewClient = object : WebViewClientCompat() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                assets.shouldInterceptRequest(request.url)
+
+            // The page never navigates anywhere; keep it that way.
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+        }
+        loadUrl(PAGE)
+    }
+}

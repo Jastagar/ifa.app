@@ -458,6 +458,9 @@ class IfaVoiceService : Service(), IfaConnection.Listener {
     fun sendLog(text: String): Boolean =
         connection?.send("log", "text" to text) ?: false
 
+    /** For the avatar's lip-sync: the spectrum of Ifa's voice as it is heard. */
+    fun speechBands(): FloatArray? = if (::player.isInitialized) player.bandsNow() else null
+
     private fun reportNotificationAccess() {
         val access = androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
         sendLog(

@@ -24,6 +24,10 @@ class SpeechPlayer(private val onFinished: () -> Unit) {
     @Volatile var isPlaying = false
         private set
 
+    /** The track playing now, so the avatar can ask how far playback has got. */
+    @Volatile private var current: AudioTrack? = null
+    private val bands = SpeechBands()
+
     private val thread = Thread({ loop() }, "ifa-speech").apply {
         isDaemon = true
         start()
@@ -53,6 +57,7 @@ class SpeechPlayer(private val onFinished: () -> Unit) {
         fun closeTrack() {
             val t = track ?: return
             track = null
+            current = null
             framesWritten = 0
             runCatching { t.pause() }
             runCatching { t.flush() }
@@ -73,10 +78,13 @@ class SpeechPlayer(private val onFinished: () -> Unit) {
                     }
                     is Item.Pcm -> {
                         val t = track ?: buildTrack(sampleRate).also {
+                            bands.reset(sampleRate)
                             it.play()
                             track = it
+                            current = it
                             bufferFrames = it.bufferSizeInFrames
                         }
+                        bands.add(item.data)
                         var offset = 0
                         while (offset < item.data.size && gen == generation) {
                             val n = t.write(item.data, offset, item.data.size - offset)
@@ -102,6 +110,12 @@ class SpeechPlayer(private val onFinished: () -> Unit) {
     }
 
     private var bufferFrames = 0
+
+    /** Volume and frequency bands of the voice being heard right now, or null when silent. */
+    fun bandsNow(): FloatArray? {
+        val track = current ?: return null
+        return bands.at(track.playbackHeadPosition.toLong() and 0xFFFFFFFFL)
+    }
 
     private fun finish() {
         isPlaying = false

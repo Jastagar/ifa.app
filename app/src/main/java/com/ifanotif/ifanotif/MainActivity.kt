@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ifanotif.ifanotif.ui.apps.AppsScreen
+import com.ifanotif.ifanotif.ui.avatar.AvatarScreen
 import com.ifanotif.ifanotif.ui.home.HomeScreen
 import com.ifanotif.ifanotif.ui.theme.IfanotifTheme
 
@@ -35,12 +36,16 @@ class MainActivity : ComponentActivity() {
                     topBar = {
                         TabRow(selectedTabIndex = tab, modifier = Modifier.statusBarsPadding()) {
                             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Ifa") })
-                            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Apps") })
+                            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Avatar") })
+                            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Apps") })
                         }
                     }
                 ) { padding ->
-                    if (tab == 0) HomeScreen(modifier = Modifier.padding(padding))
-                    else AppsScreen(modifier = Modifier.padding(padding))
+                    when (tab) {
+                        0 -> HomeScreen(modifier = Modifier.padding(padding))
+                        1 -> AvatarScreen(modifier = Modifier.padding(padding))
+                        else -> AppsScreen(modifier = Modifier.padding(padding))
+                    }
                 }
             }
         }

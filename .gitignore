@@ -15,5 +15,8 @@ build/
 .idea/deviceManager.xml
 *.iml
 
+# The avatar's character and animations, downloaded from Aikeya at build time (the model's licence forbids redistribution)
+app/src/main/assets/avatar/aikeya/
+
 # macOS
 .DS_Store
