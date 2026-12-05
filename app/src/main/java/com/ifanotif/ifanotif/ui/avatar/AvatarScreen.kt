@@ -116,6 +116,22 @@ private fun avatarWebView(context: Context): WebView {
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         addJavascriptInterface(AvatarBridge(), "IfaBridge")
+        // 3D (WebGL) only reaches the screen when Android draws the WebView with the GPU.
+        addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                v.post {
+                    val layer = when (v.layerType) {
+                        android.view.View.LAYER_TYPE_HARDWARE -> "hardware"
+                        android.view.View.LAYER_TYPE_SOFTWARE -> "software"
+                        else -> "none"
+                    }
+                    report("view: GPU drawing ${v.isHardwareAccelerated}, layer $layer, size ${v.width}x${v.height}, " +
+                        "window GPU ${(v.context as? android.app.Activity)?.window?.attributes?.flags?.and(android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED) != 0}")
+                }
+            }
+
+            override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+        })
         // Script errors (a module that fails to load, WebGL missing) only show up in the page's console.
         webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
