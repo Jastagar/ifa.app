@@ -47,7 +47,7 @@ fun AvatarScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val phase by IfaState.phase.collectAsState()
     val chat by IfaState.chat.collectAsState()
-    val hasCharacter = remember { context.assets.list("avatar/aikeya/models")?.contains("utsuwa.vrm") == true }
+    val hasCharacter = remember { context.assets.list("avatar/aikeya/models")?.any { it.endsWith(".vrm", ignoreCase = true) } == true }
 
     Box(modifier.fillMaxSize()) {
         if (hasCharacter) {
@@ -128,8 +128,8 @@ private fun avatarWebView(context: Context): WebView {
         webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 assets.shouldInterceptRequest(request.url).also {
-                    // The favicon and the animation map are optional; without a map she uses her default animations.
-                    val optional = request.url.path.orEmpty().let { path -> path.endsWith("favicon.ico") || path.endsWith("animation-map.json") }
+                    // The favicon, the animation map and the wardrobe are optional; without them she keeps her defaults.
+                    val optional = request.url.path.orEmpty().let { path -> path.endsWith("favicon.ico") || path.endsWith("animation-map.json") || path.endsWith("wardrobe.json") }
                     if (it == null && !optional) report("missing file ${request.url.path}")
                 }
 
