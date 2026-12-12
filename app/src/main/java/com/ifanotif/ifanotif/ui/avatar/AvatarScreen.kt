@@ -128,7 +128,9 @@ private fun avatarWebView(context: Context): WebView {
         webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 assets.shouldInterceptRequest(request.url).also {
-                    if (it == null && !request.url.path.orEmpty().endsWith("favicon.ico")) report("missing file ${request.url.path}")
+                    // The favicon and the animation map are optional; without a map she uses her default animations.
+                    val optional = request.url.path.orEmpty().let { path -> path.endsWith("favicon.ico") || path.endsWith("animation-map.json") }
+                    if (it == null && !optional) report("missing file ${request.url.path}")
                 }
 
             // The page never navigates anywhere; keep it that way.
