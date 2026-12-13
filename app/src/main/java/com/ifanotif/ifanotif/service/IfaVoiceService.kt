@@ -279,6 +279,8 @@ class IfaVoiceService : Service(), IfaConnection.Listener {
             }
             "reply" -> if (!ignoreUntilTurnEnd) IfaState.addChat(false, message.optString("text"))
             "mood" -> if (!ignoreUntilTurnEnd) IfaState.setMood(message.optString("mood"))
+            "outfit" -> IfaState.outfit = message.toString()
+            "animations" -> IfaState.animations = message.toString()
             "action" -> if (!ignoreUntilTurnEnd) {
                 // From the PC's state machine: something to play on the avatar. The sequence number lets the page tell a new one from a repeat.
                 message.put("seq", System.nanoTime())

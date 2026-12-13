@@ -48,6 +48,14 @@ object IfaState {
 
     private const val ONE_SHOT_MS = 4000L
 
+    /** The outfit the PC says she is wearing, as JSON ({id, model}), or "" until it says. The avatar page follows it. */
+    @Volatile
+    var outfit: String = ""
+
+    /** The current state's own idle and talking clips, as JSON ({idle: [...], talking: [...]}), or "" until the PC says. */
+    @Volatile
+    var animations: String = ""
+
     private val _pcName = MutableStateFlow<String?>(null)
     val pcName = _pcName.asStateFlow()
 

@@ -96,6 +96,12 @@ private class AvatarBridge {
     fun action(): String = IfaState.currentAction()
 
     @JavascriptInterface
+    fun outfit(): String = IfaState.outfit
+
+    @JavascriptInterface
+    fun animations(): String = IfaState.animations
+
+    @JavascriptInterface
     fun bands(): String = IfaVoiceService.instance?.speechBands()?.joinToString(",") ?: ""
 
     @JavascriptInterface
@@ -134,8 +140,8 @@ private fun avatarWebView(context: Context): WebView {
         webViewClient = object : WebViewClientCompat() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 assets.shouldInterceptRequest(request.url).also {
-                    // The favicon, the animation map and the wardrobe are optional; without them she keeps her defaults.
-                    val optional = request.url.path.orEmpty().let { path -> path.endsWith("favicon.ico") || path.endsWith("animation-map.json") || path.endsWith("wardrobe.json") }
+                    // The favicon and the wardrobe file are optional; without a wardrobe she keeps her default model.
+                    val optional = request.url.path.orEmpty().let { path -> path.endsWith("favicon.ico") || path.endsWith("wardrobe.json") }
                     if (it == null && !optional) report("missing file ${request.url.path}")
                 }
 
