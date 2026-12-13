@@ -93,6 +93,9 @@ private class AvatarBridge {
     fun emotion(): String = IfaState.mood.value
 
     @JavascriptInterface
+    fun action(): String = IfaState.currentAction()
+
+    @JavascriptInterface
     fun bands(): String = IfaVoiceService.instance?.speechBands()?.joinToString(",") ?: ""
 
     @JavascriptInterface

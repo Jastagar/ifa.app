@@ -33,6 +33,21 @@ object IfaState {
     private val _mood = MutableStateFlow("neutral")
     val mood = _mood.asStateFlow()
 
+    /** The action the PC's state machine has Ifa doing, as JSON ({id, clip, kind, seq}); a one-shot is dropped after a few seconds. */
+    private var action = ""
+    private var actionExpires = Long.MAX_VALUE
+
+    @Synchronized
+    fun setAction(json: String, oneShot: Boolean) {
+        action = json
+        actionExpires = if (oneShot) System.currentTimeMillis() + ONE_SHOT_MS else Long.MAX_VALUE
+    }
+
+    @Synchronized
+    fun currentAction(): String = if (System.currentTimeMillis() < actionExpires) action else ""
+
+    private const val ONE_SHOT_MS = 4000L
+
     private val _pcName = MutableStateFlow<String?>(null)
     val pcName = _pcName.asStateFlow()
 

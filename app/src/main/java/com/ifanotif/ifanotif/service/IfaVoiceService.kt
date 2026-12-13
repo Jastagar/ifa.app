@@ -279,6 +279,11 @@ class IfaVoiceService : Service(), IfaConnection.Listener {
             }
             "reply" -> if (!ignoreUntilTurnEnd) IfaState.addChat(false, message.optString("text"))
             "mood" -> if (!ignoreUntilTurnEnd) IfaState.setMood(message.optString("mood"))
+            "action" -> if (!ignoreUntilTurnEnd) {
+                // From the PC's state machine: something to play on the avatar. The sequence number lets the page tell a new one from a repeat.
+                message.put("seq", System.nanoTime())
+                IfaState.setAction(message.toString(), oneShot = message.optString("kind") == "once")
+            }
             "audio" -> if (!ignoreUntilTurnEnd) {
                 // Ifa can speak without being asked (Claude Code announcements, the greeting). Audio is only
                 // played while THINKING or SPEAKING, so leave IDLE first; this also pauses the wake-word mic.
