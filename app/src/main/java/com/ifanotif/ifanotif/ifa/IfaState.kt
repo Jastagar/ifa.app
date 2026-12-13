@@ -29,6 +29,10 @@ object IfaState {
     private val _phase = MutableStateFlow(Phase.STOPPED)
     val phase = _phase.asStateFlow()
 
+    /** The mood Ifa is speaking in (neutral, happy, sad, ...), as the PC tagged it. Drives the avatar's face and posture. */
+    private val _mood = MutableStateFlow("neutral")
+    val mood = _mood.asStateFlow()
+
     private val _pcName = MutableStateFlow<String?>(null)
     val pcName = _pcName.asStateFlow()
 
@@ -52,6 +56,10 @@ object IfaState {
 
     fun setPhase(phase: Phase) {
         _phase.value = phase
+    }
+
+    fun setMood(mood: String) {
+        _mood.value = mood.ifBlank { "neutral" }
     }
 
     fun setPcName(name: String?) {
